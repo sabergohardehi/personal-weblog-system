@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <title>Site Console</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/console.css">
+</head>
+<body>
+  <div id="login-view" class="login-wrap">
+    <div class="login-card">
+      <h1>Site Console</h1>
+      <p class="sub">Private management panel</p>
+      <form id="login-form">
+        <label for="password">Password</label>
+        <input type="password" id="password" required autocomplete="current-password">
+        <button type="submit" class="btn btn-primary" id="login-btn">Sign in</button>
+        <p id="login-error" class="error hidden"></p>
+      </form>
+    </div>
+  </div>
+
+  <div id="console-view" class="hidden">
+    <header class="console-header">
+      <div>
+        <h1>Site Console</h1>
+        <p class="sub" id="console-sub">Manage content, blog, images &amp; style</p>
+        <p class="console-path" id="console-path"></p>
+      </div>
+      <div class="header-actions">
+        <a href="/" target="_blank" class="btn btn-ghost">View site ↗</a>
+        <button id="logout-btn" class="btn btn-ghost">Sign out</button>
+      </div>
+    </header>
+
+    <nav class="tabs" id="tabs">
+      <button class="tab active" data-tab="text">Text</button>
+      <button class="tab" data-tab="cards">Cards</button>
+      <button class="tab" data-tab="blog">Blog</button>
+      <button class="tab" data-tab="images">Images</button>
+      <button class="tab" data-tab="theme">Theme</button>
+      <button class="tab" data-tab="style">Style</button>
+      <button class="tab" data-tab="messages">Messages</button>
+    </nav>
+
+    <main class="console-main">
+      <!-- Text -->
+      <section id="panel-text" class="panel active">
+        <div class="panel-head">
+          <h2>Site Text</h2>
+          <button class="btn btn-primary" id="save-text-btn">Save text</button>
+        </div>
+        <p class="hint">Edit bilingual content for hero, about, contact, footer, and blog headings.</p>
+        <div id="text-editor" class="editor-grid"></div>
+        <p id="text-status" class="status"></p>
+      </section>
+
+      <!-- Cards -->
+      <section id="panel-cards" class="panel">
+        <div class="panel-head">
+          <h2>Project Cards</h2>
+          <button class="btn btn-primary" id="add-card-btn">+ Add card</button>
+        </div>
+        <div id="cards-editor" class="stack"></div>
+        <div class="panel-foot">
+          <button class="btn btn-primary" id="save-cards-btn">Save cards</button>
+          <p id="cards-status" class="status"></p>
+        </div>
+      </section>
+
+      <!-- Blog -->
+      <section id="panel-blog" class="panel">
+        <div class="panel-head">
+          <h2>Blog Posts</h2>
+          <button class="btn btn-primary" id="new-post-btn">+ New post</button>
+        </div>
+        <div id="blog-list-admin" class="stack"></div>
+        <div id="blog-editor" class="hidden">
+          <h3 id="blog-editor-title">Edit post</h3>
+          <div class="blog-editor-layout">
+            <div class="form-grid" id="blog-form"></div>
+            <div class="blog-preview-panel">
+              <p class="preview-label">Live preview</p>
+              <div id="blog-live-preview" class="blog-live-preview"></div>
+            </div>
+          </div>
+          <div class="panel-foot">
+            <button class="btn btn-primary" id="save-post-btn">Save post</button>
+            <button class="btn btn-ghost" id="cancel-post-btn">Cancel</button>
+            <button class="btn btn-danger" id="delete-post-btn">Delete</button>
+            <p id="blog-status" class="status"></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Images -->
+      <section id="panel-images" class="panel">
+        <div class="panel-head">
+          <h2>Images</h2>
+          <label class="btn btn-primary upload-label">
+            Upload image
+            <input type="file" id="image-upload" accept="image/*" hidden>
+          </label>
+        </div>
+        <p class="hint">Upload images and use their URL in profile or blog posts.</p>
+        <div id="images-grid" class="images-grid"></div>
+        <p id="images-status" class="status"></p>
+      </section>
+
+      <!-- Theme -->
+      <section id="panel-theme" class="panel">
+        <div class="panel-head">
+          <h2>Theme &amp; Background</h2>
+          <button class="btn btn-primary" id="save-theme-btn">Save theme</button>
+        </div>
+        <p class="hint">Accent color and optional hero background image.</p>
+        <div id="theme-editor" class="theme-editor"></div>
+        <p id="theme-status" class="status"></p>
+      </section>
+
+      <!-- Style -->
+      <section id="panel-style" class="panel">
+        <div class="panel-head">
+          <h2>Custom CSS</h2>
+          <button class="btn btn-primary" id="save-style-btn">Save CSS</button>
+        </div>
+        <p class="hint">Extra custom CSS appended after theme variables.</p>
+        <textarea id="style-editor" class="code-editor" spellcheck="false" placeholder="/* Your custom CSS */"></textarea>
+        <p id="style-status" class="status"></p>
+      </section>
+
+      <!-- Messages -->
+      <section id="panel-messages" class="panel">
+        <div class="panel-head">
+          <h2>Contact Messages</h2>
+          <span id="msg-count" class="badge"></span>
+        </div>
+        <div id="messages-container"></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/js/console.js"></script>
+</body>
+</html>

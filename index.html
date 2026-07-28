@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark" data-lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Site</title>
+  <meta name="description" content="">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/api/theme.css">
+</head>
+<body class="font-sans antialiased overflow-x-hidden">
+
+  <header class="fixed top-0 left-0 right-0 z-50 nav-glass">
+    <nav class="max-w-4xl mx-auto px-4 sm:px-6">
+      <div class="flex items-center justify-between h-14">
+        <a href="#home" class="text-base font-bold tracking-tight site-name" id="nav-name">Site</a>
+        <div class="hidden sm:flex items-center gap-6">
+          <a href="#about" class="nav-link text-sm" data-i18n="nav.about">About</a>
+          <a href="#projects" class="nav-link text-sm" data-i18n="nav.projects">Projects</a>
+          <a href="/blog" class="nav-link text-sm" data-i18n="nav.blog">Blog</a>
+          <a href="#contact" class="nav-link text-sm" data-i18n="nav.contact">Contact</a>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="lang-toggle" class="toggle-btn text-xs font-semibold px-3 w-auto">فارسی</button>
+          <button id="theme-toggle" class="toggle-btn" aria-label="Toggle theme">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+          </button>
+          <button id="menu-toggle" class="toggle-btn sm:hidden" aria-expanded="false" aria-label="Menu">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
+        </div>
+      </div>
+      <div id="mobile-menu" class="mobile-menu sm:hidden pb-3">
+        <div class="flex flex-col gap-2 pt-2">
+          <a href="#about" class="nav-link text-sm py-2" data-i18n="nav.about">About</a>
+          <a href="#projects" class="nav-link text-sm py-2" data-i18n="nav.projects">Projects</a>
+          <a href="/blog" class="nav-link text-sm py-2" data-i18n="nav.blog">Blog</a>
+          <a href="#contact" class="nav-link text-sm py-2" data-i18n="nav.contact">Contact</a>
+        </div>
+      </div>
+    </nav>
+  </header>
+
+  <main>
+    <section id="home" class="hero-section pt-24 pb-16 px-4">
+      <div class="hero-bg-layer" id="hero-bg-layer" aria-hidden="true"></div>
+      <div class="hero-overlay" aria-hidden="true"></div>
+      <div class="max-w-4xl mx-auto text-center relative z-10">
+        <div id="profile-wrap" class="mb-6 flex justify-center">
+          <div id="profile-avatar" class="profile-avatar">—</div>
+        </div>
+        <p class="text-sm font-medium tracking-widest uppercase mb-2 accent-text" id="hero-name-secondary"></p>
+        <h1 class="hero-title text-4xl sm:text-5xl font-extrabold mb-3 site-name" id="hero-name">Site</h1>
+        <p id="hero-tagline" class="text-lg mb-8 text-secondary"></p>
+        <div class="flex flex-wrap items-center justify-center gap-3">
+          <a href="#projects" id="hero-cta" class="btn-primary">View Projects</a>
+          <a href="/blog" id="hero-cta-blog" class="btn-outline">Read Blog</a>
+        </div>
+      </div>
+    </section>
+
+    <section id="about" class="section-alt py-16 px-4">
+      <div class="max-w-4xl mx-auto">
+        <h2 id="about-title" class="section-heading text-2xl sm:text-3xl font-bold mb-6">About</h2>
+        <p id="about-bio" class="text-base leading-relaxed text-secondary mb-4"></p>
+        <blockquote id="about-quote" class="text-sm italic border-s-4 ps-4 text-muted hidden"></blockquote>
+      </div>
+    </section>
+
+    <section id="projects" class="py-16 px-4">
+      <div class="max-w-4xl mx-auto">
+        <h2 class="section-heading text-2xl sm:text-3xl font-bold mb-8" data-i18n="nav.projects">Projects</h2>
+        <div id="cards-grid" class="grid sm:grid-cols-2 gap-4"></div>
+        <p id="cards-empty" class="text-sm text-muted hidden" data-i18n="projects.empty">No projects yet.</p>
+      </div>
+    </section>
+
+    <section id="blog-preview" class="section-alt py-16 px-4">
+      <div class="max-w-4xl mx-auto">
+        <div class="flex items-center justify-between mb-8">
+          <div>
+            <h2 id="blog-title" class="section-heading text-2xl sm:text-3xl font-bold">Blog</h2>
+            <p id="blog-subtitle" class="text-sm text-muted mt-1"></p>
+          </div>
+          <a href="/blog" class="btn-outline text-sm" data-i18n="blog.viewAll">View all</a>
+        </div>
+        <div id="blog-preview-grid" class="grid sm:grid-cols-2 gap-4"></div>
+      </div>
+    </section>
+
+    <section id="contact" class="py-16 px-4">
+      <div class="max-w-lg mx-auto text-center">
+        <h2 id="contact-title" class="section-heading text-2xl sm:text-3xl font-bold mb-2">Contact</h2>
+        <p id="contact-subtitle" class="text-sm text-muted mb-8"></p>
+        <div class="glass-card rounded-2xl p-6 sm:p-8">
+          <p id="contact-message" class="text-sm text-secondary mb-6"></p>
+          <form id="contact-form" class="contact-form space-y-4 text-start" novalidate>
+            <div class="contact-honeypot" aria-hidden="true">
+              <input type="text" name="website" tabindex="-1" autocomplete="off">
+            </div>
+            <div class="contact-field">
+              <label for="contact-name" data-i18n="contact.name">Name</label>
+              <input type="text" id="contact-name" name="name" required maxlength="100">
+            </div>
+            <div class="contact-field">
+              <label for="contact-email" data-i18n="contact.email">Email</label>
+              <input type="email" id="contact-email" name="email" required maxlength="200">
+            </div>
+            <div class="contact-field">
+              <label for="contact-subject" data-i18n="contact.subject">Subject</label>
+              <input type="text" id="contact-subject" name="subject" required maxlength="200">
+            </div>
+            <div class="contact-field">
+              <label for="contact-message-field" data-i18n="contact.body">Message</label>
+              <textarea id="contact-message-field" name="message" required maxlength="5000"></textarea>
+            </div>
+            <div id="contact-status" class="contact-status" role="status"></div>
+            <button type="submit" id="contact-submit" class="btn-primary w-full" data-i18n="contact.cta">Send Message</button>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer-glass py-6 px-4">
+    <div class="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
+      <p class="text-sm text-muted">
+        &copy; <span id="year"></span> <span id="footer-name">Site</span> — <span id="footer-rights">All rights reserved.</span>
+      </p>
+      <p id="footer-tagline" class="text-sm font-semibold accent-text"></p>
+    </div>
+  </footer>
+
+  <script>document.getElementById('year').textContent = new Date().getFullYear();</script>
+  <script src="/js/main.js"></script>
+</body>
+</html>

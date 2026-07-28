@@ -1,0 +1,62 @@
+{
+  "profile": {
+    "image": null,
+    "initials": ""
+  },
+  "theme": {
+    "accent": "#6366f1"
+  },
+  "backgrounds": {
+    "hero": null,
+    "heroOverlay": 0.55
+  },
+  "siteName": {
+    "en": "",
+    "fa": ""
+  },
+  "hero": {
+    "en": {
+      "tagline": "",
+      "cta": "View Projects",
+      "ctaBlog": "Read Blog"
+    },
+    "fa": {
+      "tagline": "",
+      "cta": "مشاهده پروژه‌ها",
+      "ctaBlog": "مطالعه وبلاگ"
+    }
+  },
+  "about": {
+    "en": {
+      "title": "About",
+      "bio": "",
+      "quote": ""
+    },
+    "fa": {
+      "title": "درباره",
+      "bio": "",
+      "quote": ""
+    }
+  },
+  "cards": [],
+  "contact": {
+    "en": {
+      "title": "Contact",
+      "subtitle": "Get in touch",
+      "message": "Send a message using the form below."
+    },
+    "fa": {
+      "title": "تماس",
+      "subtitle": "در ارتباط باشید",
+      "message": "از طریق فرم زیر پیام بفرستید."
+    }
+  },
+  "footer": {
+    "en": { "tagline": "", "rights": "All rights reserved." },
+    "fa": { "tagline": "", "rights": "تمامی حقوق محفوظ است." }
+  },
+  "blog": {
+    "en": { "title": "Blog", "subtitle": "Posts and updates", "readMore": "Read more" },
+    "fa": { "title": "وبلاگ", "subtitle": "نوشته‌ها و به‌روزرسانی‌ها", "readMore": "ادامه مطلب" }
+  }
+}

@@ -13,12 +13,14 @@ function page(string $title, string $content, string $nav = ''): void
     echo '<!doctype html><html lang="' . lang() . '" dir="' . $dir . '"><head><meta charset="utf-8">'
         . '<meta name="viewport" content="width=device-width, initial-scale=1">'
         . '<title>' . e($title === '' ? $site : "$title — $site") . '</title>'
-        . '<link rel="icon" href="data:,">'
-        . '<link rel="stylesheet" href="' . e(base_path()) . 'assets/style.css?v=1">';
+        . '<link rel="icon" href="' . (empty($config['logo']) ? 'data:,' : e(logo_url($config['logo']))) . '">'
+        . '<link rel="stylesheet" href="' . e(base_path()) . 'assets/style.css?v=2">';
     $css = ':root{--accent:' . ($config['accent'] ?? '#0f766e') . '}' . ($config['css'] ?? '');
     echo '<style>' . str_ireplace('</style', '', $css) . '</style></head><body>';
 
-    echo '<header><a class="brand" href="' . e(url()) . '">' . e($site) . '</a><nav>';
+    echo '<header><a class="brand" href="' . e(url()) . '">'
+        . (empty($config['logo']) ? '' : '<img src="' . e(logo_url($config['logo'])) . '" alt=""> ')
+        . e($site) . '</a><nav>';
     if (installed()) {
         echo link_to('', t('home')) . link_to('about', t('about'));
         if (is_admin()) {
@@ -35,9 +37,10 @@ function page(string $title, string $content, string $nav = ''): void
     }
     unset($_SESSION['flash']);
     echo $content . '</main>';
-    if (installed() && $config['tagline'] !== '') {
-        echo '<footer>' . e($config['tagline']) . '</footer>';
-    }
+    // The footer text belongs to the site owner; the only fixed item is the small project link.
+    $footer = installed() ? (($config['footer'] ?? '') ?: $config['tagline']) : '';
+    echo '<footer>' . ($footer !== '' ? '<p dir="auto">' . nl2br(e($footer)) . '</p>' : '')
+        . '<a class="project" dir="ltr" href="' . PROJECT_URL . '" rel="noopener noreferrer">personal-weblog-system</a></footer>';
     echo '</body></html>';
 }
 
@@ -53,6 +56,11 @@ function admin_page(string $title, string $content): void
         . link_to("$base/members", t('members')) . link_to("$base/about", t('about'))
         . link_to("$base/settings", t('settings')) . '</nav>';
     page($title, '<h1>' . e($title) . '</h1>' . $content, $nav);
+}
+
+function logo_url(array $logo): string
+{
+    return url('logo', ['v' => $logo['id']]);
 }
 
 function not_found(): void
@@ -342,10 +350,14 @@ function view_settings(array $c): string
 {
     $lang = '<label>' . e(t('language')) . '<select name="lang"><option value="fa"' . ($c['lang'] === 'fa' ? ' selected' : '') . '>فارسی</option>'
         . '<option value="en"' . ($c['lang'] === 'en' ? ' selected' : '') . '>English</option></select></label>';
-    return form_open('class="card"')
+    $logo = '<label>' . e(t('logo')) . '<input type="file" name="files[]" accept=".png,.jpg,.jpeg,.gif,.webp"></label>'
+        . (empty($c['logo']) ? '' : check('remove_logo', t('remove_logo')));
+    return form_open('class="card" enctype="multipart/form-data"')
         . field('title', t('site_title'), $c['title'], 'text', 'required')
         . field('tagline', t('tagline'), $c['tagline'])
         . field('author', t('author'), $c['author'], 'text', 'required')
+        . $logo
+        . area('footer', t('footer_text'), $c['footer'] ?? '', 2)
         . field('email', t('email_optional'), $c['email'], 'email')
         . $lang
         . field('timezone', t('timezone'), $c['timezone'])

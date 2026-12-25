@@ -10,6 +10,8 @@ function run_public(array $p): void
         show_post($p[1]);
     } elseif ($route === 'file' && count($p) === 4) {
         serve_file($p[1], $p[2], $p[3]);
+    } elseif ($route === 'logo' && !empty(config()['logo'])) {
+        send_file([config()['logo']], config()['logo']['id']);
     } elseif ($route === 'about') {
         page(t('about'), '<article class="content">' . markdown(db_read('about', ['body' => ''])['body']) . '</article>');
     } elseif ($route === 'register') {

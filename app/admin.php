@@ -247,6 +247,19 @@ function admin_settings(string $base): void
     if (is_post()) {
         $config['title'] = input('title', 80) ?: $config['title'];
         $config['tagline'] = input('tagline', 160);
+        $config['footer'] = input('footer', 500);
+        [$logo, $logoError] = save_uploads();
+        if (!$logoError && $logo && !in_array($logo[0]['ext'], INLINE_EXT, true)) {
+            delete_files($logo);
+            [$logo, $logoError] = [[], 'bad_type'];
+        }
+        if ($logoError) {
+            flash($logoError, 'error');
+        } elseif ($logo || input('remove_logo') === '1') {
+            delete_files(array_filter([$config['logo'] ?? null]));
+            $config['logo'] = $logo[0] ?? null;
+            delete_files(array_slice($logo, 1));
+        }
         $config['author'] = input('author', 40) ?: $config['author'];
         $config['email'] = input('email', 120);
         $config['lang'] = input('lang') === 'en' ? 'en' : 'fa';

@@ -16,6 +16,9 @@ function t(string $key): string
 {
     static $s = [
         // key => [fa, en]
+        'logo' => ['لوگو (تصویر)', 'Logo (image)'],
+        'remove_logo' => ['لوگو حذف شود', 'Remove logo'],
+        'footer_text' => ['متن فوتر (خالی: شعار نمایش داده می‌شود)', 'Footer text (empty: the tagline is shown)'],
         'home' => ['خانه', 'Home'],
         'about' => ['درباره', 'About'],
         'admin' => ['مدیریت', 'Admin'],

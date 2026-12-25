@@ -17,6 +17,7 @@ const ALLOWED_EXT = [
 ];
 const INLINE_EXT = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
 const MAX_FILES = 5;
+const PROJECT_URL = 'https://github.com/sabergohardehi/personal-weblog-system';
 
 /* ── Storage ───────────────────────────────────────────── */
 
@@ -198,7 +199,8 @@ function fail(int $code, string $message): void
 {
     http_response_code($code);
     header('Content-Type: text/html; charset=utf-8');
-    echo '<!doctype html><meta charset="utf-8"><title>' . $code . '</title><p dir="auto">' . e($message) . '</p>';
+    echo '<!doctype html><meta charset="utf-8"><title>' . $code . '</title><p dir="auto">' . e($message) . '</p>'
+        . '<p><small><a href="' . PROJECT_URL . '" rel="noopener noreferrer">personal-weblog-system</a></small></p>';
     exit;
 }
 

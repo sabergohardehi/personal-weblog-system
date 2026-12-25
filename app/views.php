@@ -3,58 +3,121 @@ defined('BLOG') || exit;
 
 /* ── Layout ────────────────────────────────────────────── */
 
-function page(string $title, string $content, string $nav = ''): void
+function theme(): string
+{
+    $t = $_COOKIE['theme'] ?? '';
+    return $t === 'light' || $t === 'dark' ? $t : 'auto';
+}
+
+function page(string $title, string $content, string $nav = '', array $meta = []): void
 {
     $config = installed() ? config() : [];
     $site = $config['title'] ?? t('install_title');
     $dir = lang() === 'fa' ? 'rtl' : 'ltr';
+    $heading = $title === '' ? $site : "$title — $site";
     header('Content-Type: text/html; charset=utf-8');
 
-    echo '<!doctype html><html lang="' . lang() . '" dir="' . $dir . '"><head><meta charset="utf-8">'
+    echo '<!doctype html><html lang="' . lang() . '" dir="' . $dir . '" data-theme="' . theme() . '"><head><meta charset="utf-8">'
         . '<meta name="viewport" content="width=device-width, initial-scale=1">'
-        . '<title>' . e($title === '' ? $site : "$title — $site") . '</title>'
-        . '<link rel="icon" href="' . (empty($config['logo']) ? 'data:,' : e(logo_url($config['logo']))) . '">'
-        . '<link rel="stylesheet" href="' . e(base_path()) . 'assets/style.css?v=2">';
-    $css = ':root{--accent:' . ($config['accent'] ?? '#0f766e') . '}' . ($config['css'] ?? '');
-    echo '<style>' . str_ireplace('</style', '', $css) . '</style></head><body>';
-
-    echo '<header><a class="brand" href="' . e(url()) . '">'
-        . (empty($config['logo']) ? '' : '<img src="' . e(logo_url($config['logo'])) . '" alt=""> ')
-        . e($site) . '</a><nav>';
-    if (installed()) {
-        echo link_to('', t('home')) . link_to('about', t('about'));
-        if (is_admin()) {
-            echo link_to($config['admin_path'], t('admin')) . logout_button();
-        } elseif (member()) {
-            echo link_to('letters', t('my_letters')) . link_to('account', t('account')) . logout_button();
-        } else {
-            echo link_to('login', t('login')) . ($config['registration'] ? link_to('register', t('register')) : '');
-        }
+        . '<title>' . e($heading) . '</title>'
+        . '<link rel="icon" href="' . (empty($config['logo']) ? 'data:,' : e(logo_url($config['logo']))) . '">';
+    $description = $meta['description'] ?? ($config['tagline'] ?? '');
+    if ($description !== '') {
+        echo '<meta name="description" content="' . e($description) . '">';
     }
-    echo '</nav></header>' . $nav . '<main>';
+    echo '<meta property="og:title" content="' . e($heading) . '">';
+    if (!empty($meta['image'])) {
+        echo '<meta property="og:image" content="' . e($meta['image']) . '">';
+    }
+    if (installed()) {
+        echo '<link rel="alternate" type="application/rss+xml" title="' . e($site) . '" href="' . e(url('feed')) . '">';
+    }
+    echo '<link rel="stylesheet" href="' . e(base_path()) . 'assets/style.css?v=' . APP_VERSION . '">'
+        . '<script defer src="' . e(base_path()) . 'assets/app.js?v=' . APP_VERSION . '"></script>';
+    $css = ':root{--accent:' . ($config['accent'] ?? '#0f766e') . '}' . ($config['css'] ?? '');
+    echo '<style>' . str_ireplace('</style', '', $css) . '</style></head><body>'
+        . '<a class="skip" href="#content">' . e(t('skip')) . '</a>';
+
+    echo '<header class="site"><a class="brand" href="' . e(url()) . '">'
+        . (empty($config['logo']) ? '' : '<img src="' . e(logo_url($config['logo'])) . '" alt=""> ')
+        . e($site) . '</a>';
+    if (installed()) {
+        echo '<nav>' . nav_link('', t('home')) . nav_link('archive', t('archive')) . nav_link('about', t('about'));
+        if (is_admin()) {
+            echo nav_link($config['admin_path'], t('admin')) . logout_button();
+        } elseif (member()) {
+            echo nav_link('letters', t('my_letters') . unread_badge(unread_replies())) . nav_link('account', t('account')) . logout_button();
+        } else {
+            echo nav_link('login', t('login')) . ($config['registration'] ? nav_link('register', t('register')) : '');
+        }
+        $icons = ['auto' => '◐', 'light' => '☀', 'dark' => '☾'];
+        echo '<form method="post" action="' . e(url('theme')) . '" class="inline">' . csrf_field()
+            . '<input type="hidden" name="back" value="' . e($_SERVER['REQUEST_URI'] ?? '') . '">'
+            . '<button class="theme" title="' . e(t('theme_' . theme())) . '" aria-label="' . e(t('theme_' . theme())) . '">' . $icons[theme()] . '</button></form></nav>';
+    }
+    echo '</header>' . $nav . '<main id="content">';
     foreach ($_SESSION['flash'] ?? [] as [$type, $key]) {
-        echo '<p class="notice ' . e($type) . '">' . e(t($key)) . '</p>';
+        echo '<p class="notice ' . e($type) . '" role="status">' . e(t($key)) . '</p>';
     }
     unset($_SESSION['flash']);
     echo $content . '</main>';
+    unset($_SESSION['old']);
     // The footer text belongs to the site owner; the only fixed item is the small project link.
     $footer = installed() ? (($config['footer'] ?? '') ?: $config['tagline']) : '';
     echo '<footer>' . ($footer !== '' ? '<p dir="auto">' . nl2br(e($footer)) . '</p>' : '')
+        . (installed() ? '<p><a href="' . e(url('feed')) . '">RSS</a></p>' : '')
         . '<a class="project" dir="ltr" href="' . PROJECT_URL . '" rel="noopener noreferrer">personal-weblog-system</a></footer>';
     echo '</body></html>';
+}
+
+/** Navigation link; the label may already contain a badge, so it is passed through as HTML. */
+function nav_link(string $route, string $label, bool $exact = false): string
+{
+    $current = isset($_GET['r']) && is_string($_GET['r']) ? trim($_GET['r'], '/') : '';
+    $active = $current === $route || (!$exact && $route !== '' && strpos($current, "$route/") === 0 && strpos($route, '/') !== false);
+    return '<a href="' . e(url($route)) . '"' . ($active ? ' aria-current="page"' : '') . '>' . $label . '</a>';
+}
+
+function unread_badge(int $n): string
+{
+    return $n ? ' <span class="badge">' . num($n) . '</span>' : '';
+}
+
+function unread_letters(): int
+{
+    return count(array_filter(db_all('letters'), function ($l) {
+        return $l['unread_admin'];
+    }));
+}
+
+function unread_replies(): int
+{
+    $id = member()['id'] ?? '';
+    return count(array_filter(db_all('letters'), function ($l) use ($id) {
+        return $l['member'] === $id && $l['unread_member'];
+    }));
+}
+
+function pending_comments(string $postId): int
+{
+    return count(array_filter(db_read("comments/$postId"), function ($c) {
+        return !$c['approved'];
+    }));
 }
 
 function admin_page(string $title, string $content): void
 {
     $base = config()['admin_path'];
-    $unread = count(array_filter(db_all('letters'), function ($l) {
-        return $l['unread_admin'];
-    }));
+    $pending = 0;
+    foreach (db_all('posts') as $p) {
+        $pending += pending_comments($p['id']);
+    }
     $nav = '<nav class="admin-nav">'
-        . link_to($base, t('posts')) . link_to("$base/comments", t('comments'))
-        . link_to("$base/letters", t('letters') . ($unread ? " ($unread)" : ''))
-        . link_to("$base/members", t('members')) . link_to("$base/about", t('about'))
-        . link_to("$base/settings", t('settings')) . '</nav>';
+        . nav_link($base, e(t('posts')), true) . nav_link("$base/comments", e(t('comments')) . unread_badge($pending))
+        . nav_link("$base/letters", e(t('letters')) . unread_badge(unread_letters()))
+        . nav_link("$base/members", e(t('members'))) . nav_link("$base/about", e(t('about')))
+        . nav_link("$base/settings", e(t('settings')))
+        . nav_link("$base/update", e(t('update')) . (update_available($_SESSION['update'] ?? []) ? ' <span class="badge">!</span>' : '')) . '</nav>';
     page($title, '<h1>' . e($title) . '</h1>' . $content, $nav);
 }
 
@@ -112,10 +175,20 @@ function error_box(?string $key): string
     return $key ? '<p class="notice error">' . e(t($key)) . '</p>' : '';
 }
 
+function markdown_hint(): string
+{
+    $html = '<p class="hint">';
+    foreach (['# ' . t('ed_heading') => 'heading', '**x**' => 'bold', '*x*' => 'italic', '- x' => 'list', '> x' => 'quote', '```' => 'code', '[x](https://…)' => 'link'] as $sample => $key) {
+        $sample = $key === 'heading' ? '# x' : $sample;
+        $html .= e(t("ed_$key")) . ' <code dir="ltr">' . e($sample) . '</code> · ';
+    }
+    return $html . e(t('image_hint')) . ' <code dir="ltr">![x](file:photo.jpg)</code></p>';
+}
+
 function file_input(): string
 {
-    $hint = sprintf(t('file_hint'), MAX_FILES, round(max_upload() / 1048576, 1), implode(', ', array_keys(ALLOWED_EXT)));
-    return '<label>' . e(t('attachments')) . '<input type="file" name="files[]" multiple></label><p class="hint">' . e($hint) . '</p>';
+    $hint = sprintf(t('file_hint'), num(MAX_FILES), num(round(max_upload() / 1048576, 1)));
+    return '<label>' . e(t('attachments')) . '<input type="file" name="files[]" multiple></label><p class="hint">' . e($hint) . ' <bdi dir="ltr">' . implode(', ', array_keys(ALLOWED_EXT)) . '</bdi></p>';
 }
 
 function file_list(array $files, string $kind, string $owner): string
@@ -168,47 +241,120 @@ function view_secrets(string $secrets, ?string $error): string
 
 /* ── Public pages ──────────────────────────────────────── */
 
-function view_home(array $posts, int $current, int $pages): string
+function tag_list(array $tags): string
 {
-    if (!$posts) {
-        return '<p class="muted">' . e(t('no_posts')) . '</p>';
-    }
     $html = '';
+    foreach ($tags as $tag) {
+        $html .= '<a class="tag" dir="auto" href="' . e(url('', ['tag' => $tag])) . '">#' . e($tag) . '</a>';
+    }
+    return $html === '' ? '' : '<p class="tags">' . $html . '</p>';
+}
+
+function post_meta(array $p): string
+{
+    return '<p class="meta"><time datetime="' . date('c', $p['published_at']) . '">' . e(format_date($p['published_at'])) . '</time> · '
+        . e(sprintf(t('minutes'), num(reading_minutes($p['body']))))
+        . ($p['published'] ? '' : ' · <span class="badge">' . e(t('draft')) . '</span>')
+        . ($p['pinned'] ? ' · 📌 ' . e(t('pinned')) : '') . '</p>';
+}
+
+function cover_img(array $p): string
+{
+    $cover = cover_of($p);
+    return $cover ? '<img class="cover" loading="lazy" alt="" src="' . e(url("file/post/{$p['id']}/{$cover['id']}")) . '">' : '';
+}
+
+function search_form(string $query): string
+{
+    return '<form class="search" role="search" method="get" action="' . e(base_path()) . '">'
+        . '<input type="search" name="q" value="' . e($query) . '" placeholder="' . e(t('search')) . '" aria-label="' . e(t('search')) . '" dir="auto">'
+        . button(t('search')) . '</form>';
+}
+
+function view_home(array $posts, int $current, int $pages, string $query, string $tag, int $total): string
+{
+    $html = search_form($query);
+    if ($query !== '' || $tag !== '') {
+        $html .= '<p class="muted">' . e(sprintf(t('results'), num($total))) . ($tag !== '' ? ' · #' . e($tag) : '') . ' · ' . link_to('', t('clear')) . '</p>';
+    }
+    if (!$posts) {
+        return $html . '<p class="empty">' . e(t($query !== '' || $tag !== '' ? 'no_results' : 'no_posts')) . '</p>';
+    }
     foreach ($posts as $p) {
-        $plain = trim(preg_replace(['/!?\[([^\]]*)\]\([^)]*\)/', '/[#>*`]+/', '/\s+/u'], ['$1', '', ' '], $p['body']));
-        $html .= '<article class="summary"><h2 dir="auto">' . link_to("post/{$p['id']}", $p['title']) . '</h2>'
-            . '<small>' . e(format_date($p['created'])) . '</small>'
-            . '<p dir="auto">' . e(cut($plain, 220)) . (length($plain) > 220 ? '…' : '') . '</p></article>';
+        $html .= '<article class="summary">' . cover_img($p) . '<h2 dir="auto">' . link_to("post/{$p['id']}", $p['title']) . '</h2>'
+            . post_meta($p) . '<p dir="auto">' . e(excerpt($p)) . '</p>' . tag_list($p['tags']) . '</article>';
     }
     if ($pages > 1) {
-        $html .= '<nav class="pager">';
-        if ($current > 1) {
-            $html .= '<a href="' . e(url('', ['page' => $current - 1])) . '">' . e(t('newer')) . '</a>';
-        }
-        if ($current < $pages) {
-            $html .= '<a href="' . e(url('', ['page' => $current + 1])) . '">' . e(t('older')) . '</a>';
-        }
-        $html .= '</nav>';
+        $keep = array_filter(['q' => $query, 'tag' => $tag], 'strlen');
+        $html .= '<nav class="pager">' . ($current > 1 ? '<a href="' . e(url('', $keep + ['page' => $current - 1])) . '">' . e(t('newer')) . '</a>' : '<span></span>')
+            . '<span class="muted">' . num($current) . ' / ' . num($pages) . '</span>'
+            . ($current < $pages ? '<a href="' . e(url('', $keep + ['page' => $current + 1])) . '">' . e(t('older')) . '</a>' : '<span></span>') . '</nav>';
     }
     return $html;
 }
 
-function view_post(array $post, array $comments): string
+function view_archive(array $posts): string
 {
-    $html = '<article class="content"><h1 dir="auto">' . e($post['title']) . '</h1><small>' . e(format_date($post['created']))
-        . ($post['published'] ? '' : ' · ' . e(t('draft'))) . '</small>'
-        . markdown($post['body'], $post['id'], $post['files'])
-        . file_list($post['files'], 'post', $post['id']) . '</article><section><h2>' . e(t('comments')) . '</h2>';
+    $html = '<h1>' . e(t('archive')) . '</h1>' . search_form('');
+    if (!$posts) {
+        return $html . '<p class="empty">' . e(t('no_posts')) . '</p>';
+    }
+    $tags = [];
+    foreach ($posts as $p) {
+        foreach ($p['tags'] as $tag) {
+            $tags[normalize($tag)] = $tag;
+        }
+    }
+    $html .= tag_list(array_values($tags));
+    $year = '';
+    foreach ($posts as $p) {
+        $y = lang() === 'fa'
+            ? num(jalali((int) date('Y', $p['published_at']), (int) date('n', $p['published_at']), (int) date('j', $p['published_at']))[0])
+            : date('Y', $p['published_at']);
+        if ($y !== $year) {
+            $html .= ($year === '' ? '' : '</ul>') . '<h2>' . $y . '</h2><ul class="rows">';
+            $year = $y;
+        }
+        $html .= '<li><span dir="auto">' . link_to("post/{$p['id']}", $p['title']) . '</span><small>' . e(format_date($p['published_at'])) . '</small></li>';
+    }
+    return $html . '</ul>';
+}
+
+function comment_tools(array $post, array $c): string
+{
+    return '<form method="post" class="inline" action="' . e(url(config()['admin_path'] . '/comments')) . '">' . csrf_field()
+        . '<input type="hidden" name="from" value="post"><input type="hidden" name="post" value="' . $post['id'] . '"><input type="hidden" name="comment" value="' . $c['id'] . '">'
+        . ($c['approved'] ? '' : button(t('approve'), 'name="action" value="approve" class="small"'))
+        . button(t('delete'), 'name="action" value="delete" class="small danger"') . '</form>';
+}
+
+function view_post(array $post, array $comments, ?array $newer, ?array $older): string
+{
+    $html = '<article class="content">' . cover_img($post) . '<h1 dir="auto">' . e($post['title']) . '</h1>' . post_meta($post)
+        . markdown($post['body'], $post['id'], $post['files']) . tag_list($post['tags'])
+        . file_list($post['files'], 'post', $post['id']) . '</article>';
+    if (is_admin()) {
+        $html .= '<p>' . link_to(config()['admin_path'] . "/edit/{$post['id']}", '✎ ' . t('edit_post'), 'button ghost') . '</p>';
+    }
+    if ($newer || $older) {
+        $html .= '<nav class="neighbours">';
+        foreach (['newer' => $newer, 'older' => $older] as $label => $p) {
+            $html .= $p ? '<a href="' . e(url("post/{$p['id']}")) . '"><small>' . e(t($label . '_post')) . '</small><span dir="auto">' . e($p['title']) . '</span></a>' : '<span></span>';
+        }
+        $html .= '</nav>';
+    }
+    $html .= '<section id="comments"><h2>' . e(t('comments')) . ($comments ? ' (' . num(count($comments)) . ')' : '') . '</h2>';
     foreach ($comments as $c) {
-        $html .= '<div class="message"><strong dir="auto">' . e(member_name($c['by'])) . '</strong> <small>' . e(format_date($c['created']))
-            . ($c['approved'] ? '' : ' · ' . e(t('pending'))) . '</small><p dir="auto">' . nl2br(e($c['body'])) . '</p></div>';
+        $html .= '<div class="message' . ($c['by'] === 'admin' ? ' from-admin' : '') . '"><strong dir="auto">' . e(member_name($c['by'])) . '</strong> <small>' . e(format_date($c['created']))
+            . ($c['approved'] ? '' : ' · ' . e(t('pending'))) . '</small><p dir="auto">' . nl2br(e($c['body'])) . '</p>'
+            . (is_admin() ? comment_tools($post, $c) : '') . '</div>';
     }
     if (!$post['comments']) {
         $html .= '<p class="muted">' . e(t('comments_closed')) . '</p>';
     } elseif (is_admin() || member()) {
-        $html .= form_open('class="card"') . area('body', t('your_comment'), '', 4, 'required maxlength="3000"') . button(t('send')) . '</form>';
+        $html .= form_open('class="card"') . area('body', t('your_comment'), old('body'), 4, 'required maxlength="3000"') . button(t('send')) . '</form>';
     } else {
-        $html .= '<p>' . link_to('login', t('login_to_comment')) . '</p>';
+        $html .= '<p>' . link_to('login', t('login_to_comment'), 'button ghost') . '</p>';
     }
     return $html . '</section>';
 }
@@ -241,8 +387,8 @@ function view_letters(iterable $letters, bool $admin = false): string
     }
     return '<h1>' . e(t('my_letters')) . '</h1>' . $html . '<h2>' . e(t('new_letter')) . '</h2>'
         . form_open('class="card" enctype="multipart/form-data"')
-        . field('subject', t('subject'), '', 'text', 'required maxlength="150"')
-        . area('body', t('letter_body'), '', 8, 'required maxlength="10000"')
+        . field('subject', t('subject'), old('subject'), 'text', 'required maxlength="150"')
+        . area('body', t('letter_body'), old('body'), 8, 'required maxlength="10000"')
         . file_input() . button(t('send')) . '</form>';
 }
 
@@ -254,7 +400,7 @@ function view_letter(array $letter, string $route, bool $admin = false): string
             . e(format_date($m['created'])) . '</small><p dir="auto">' . nl2br(e($m['body'])) . '</p>'
             . file_list($m['files'], 'letter', $letter['id']) . '</div>';
     }
-    $html .= form_open('class="card" enctype="multipart/form-data"') . area('body', t('reply'), '', 5, 'required maxlength="10000"') . file_input() . button(t('send')) . '</form>';
+    $html .= form_open('class="card" enctype="multipart/form-data"') . area('body', t('reply'), old('body'), 5, 'required maxlength="10000"') . file_input() . button(t('send')) . '</form>';
     if ($admin) {
         $html .= form_open('class="danger-zone"') . '<input type="hidden" name="action" value="delete">' . check('sure', t('sure')) . button(t('delete'), 'class="danger"') . '</form>';
     }
@@ -274,22 +420,46 @@ function view_password_form(string $who): string
 
 /* ── Admin pages ───────────────────────────────────────── */
 
-function view_admin_posts(string $base, array $posts): string
+function md_attrs(string $draft): string
 {
-    $html = '<p>' . link_to("$base/edit/new", '+ ' . t('new_post'), 'button') . '</p><ul class="rows">';
+    $labels = [];
+    foreach (['bold', 'italic', 'heading', 'list', 'quote', 'code', 'link', 'restore', 'discard', 'found'] as $k) {
+        $labels[$k] = t('ed_' . $k);
+    }
+    return 'data-md data-draft="' . e($draft) . '" data-labels="' . e(json_encode($labels, JSON_UNESCAPED_UNICODE)) . '"';
+}
+
+function view_admin_posts(string $base, array $posts, array $stats, string $query): string
+{
+    $html = '<div class="stats">';
+    $links = ['published' => [$base, ['status' => 'published']], 'draft' => [$base, ['status' => 'draft']],
+        'pending_comments' => ["$base/comments", []], 'unread_letters' => ["$base/letters", []], 'members' => ["$base/members", []]];
+    foreach ($stats as $key => $n) {
+        $html .= '<a class="stat' . ($n && ($key === 'pending_comments' || $key === 'unread_letters') ? ' hot' : '') . '" href="' . e(url($links[$key][0], $links[$key][1])) . '"><b>' . num($n) . '</b>' . e(t($key)) . '</a>';
+    }
+    $html .= '</div><p>' . link_to("$base/edit/new", '+ ' . t('new_post'), 'button') . '</p>'
+        . '<form class="search" method="get" action="' . e(base_path()) . '"><input type="hidden" name="r" value="' . e($base) . '">'
+        . '<input type="search" name="q" value="' . e($query) . '" placeholder="' . e(t('search')) . '" aria-label="' . e(t('search')) . '" dir="auto">' . button(t('search')) . '</form>';
+    if (!$posts) {
+        return $html . '<p class="empty">' . e(t('nothing')) . '</p>';
+    }
+    $html .= '<ul class="rows">';
     foreach ($posts as $p) {
-        $html .= '<li><span dir="auto">' . link_to("$base/edit/{$p['id']}", $p['title']) . '</span><small>'
-            . e(format_date($p['created'])) . ' · ' . e(t($p['published'] ? 'published' : 'draft')) . '</small></li>';
+        $html .= '<li><span dir="auto">' . ($p['pinned'] ? '📌 ' : '') . link_to("$base/edit/{$p['id']}", $p['title']) . '</span><small>'
+            . e(format_date($p['published'] ? $p['published_at'] : $p['created'])) . ' · <span class="badge' . ($p['published'] ? '' : ' soft') . '">' . e(t($p['published'] ? 'published' : 'draft')) . '</span></small></li>';
     }
     return $html . '</ul>';
 }
 
-function view_editor(string $base, string $id, array $post, ?string $error): string
+function view_editor(string $base, array $post, ?string $error): string
 {
-    $html = error_box($error) . form_open('class="card" enctype="multipart/form-data"')
+    $key = 'post:' . ($post['id'] ?: 'new');
+    $html = error_box($error) . form_open('class="card" enctype="multipart/form-data" data-guard')
         . field('title', t('post_title'), $post['title'], 'text', 'required maxlength="200"')
-        . area('body', t('post_body'), $post['body'], 18)
-        . '<p class="hint">' . e(t('markdown_hint')) . '</p>';
+        . area('body', t('post_body'), $post['body'], 18, md_attrs($key))
+        . markdown_hint()
+        . area('summary', t('summary'), $post['summary'], 2, 'maxlength="300"')
+        . field('tags', t('tags'), implode('، ', $post['tags']));
     if ($post['files']) {
         $html .= '<ul class="files">';
         foreach ($post['files'] as $f) {
@@ -297,13 +467,21 @@ function view_editor(string $base, string $id, array $post, ?string $error): str
         }
         $html .= '</ul>';
     }
-    $html .= file_input() . check('published', t('publish'), $post['published']) . check('comments', t('allow_comments'), $post['comments'])
-        . button(t('save')) . '</form>';
+    $html .= file_input() . '<div class="checks">' . check('published', t('publish'), $post['published']) . check('comments', t('allow_comments'), $post['comments'])
+        . check('pinned', t('pin'), $post['pinned']) . check('cover', t('use_cover'), $post['cover']) . '</div>'
+        . '<div class="actions">' . button(t('save')) . button(t('preview'), 'name="action" value="preview" formtarget="_blank" class="ghost"')
+        . ($post['id'] !== '' ? link_to("post/{$post['id']}", t('view'), 'button ghost') : '') . '</div></form>';
     if ($post['id'] !== '') {
-        $html .= '<p>' . link_to("post/{$post['id']}", t('view')) . '</p>'
-            . form_open('class="danger-zone"') . '<input type="hidden" name="action" value="delete">' . check('sure', t('sure')) . button(t('delete'), 'class="danger"') . '</form>';
+        $html .= form_open('class="danger-zone"') . '<input type="hidden" name="action" value="delete">' . check('sure', t('sure')) . button(t('delete'), 'class="danger"') . '</form>';
     }
     return $html;
+}
+
+function view_preview(array $post): string
+{
+    // New, not yet saved files are not uploaded by a preview.
+    return '<p class="notice">' . e(t('preview_note')) . '</p><article class="content"><h1 dir="auto">' . e($post['title']) . '</h1>'
+        . markdown($post['body'], $post['id'], $post['files']) . tag_list($post['tags']) . '</article>';
 }
 
 function view_admin_comments(string $base, array $rows): string
@@ -343,7 +521,7 @@ function view_members(string $base, array $users): string
 
 function view_about_form(string $body): string
 {
-    return form_open('class="card"') . area('body', t('about'), $body, 14) . '<p class="hint">' . e(t('markdown_hint')) . '</p>' . button(t('save')) . '</form>';
+    return form_open('class="card" data-guard') . area('body', t('about'), $body, 14, md_attrs('about')) . markdown_hint() . button(t('save')) . '</form>';
 }
 
 function view_settings(array $c): string
@@ -366,5 +544,44 @@ function view_settings(array $c): string
         . check('registration', t('allow_registration'), $c['registration'])
         . check('moderation', t('moderate_comments'), $c['moderation'])
         . area('css', t('custom_css'), $c['css'], 5)
-        . button(t('save')) . '</form>';
+        . button(t('save')) . '</form>'
+        . '<h2>' . e(t('backup')) . '</h2>' . (class_exists('ZipArchive')
+            ? form_open('class="card narrow"') . '<input type="hidden" name="action" value="backup"><p class="hint">' . e(t('backup_hint')) . '</p>' . button(t('download_backup')) . '</form>'
+            : '<p class="muted">' . e(t('backup_manual')) . '</p>');
+}
+
+/* ── Updates ───────────────────────────────────────────── */
+
+function update_button(string $base, string $action, string $label, string $class = ''): string
+{
+    return '<form method="post" class="inline" action="' . e(url("$base/update")) . '">' . csrf_field()
+        . button($label, 'name="action" value="' . $action . '"' . ($class ? ' class="' . $class . '"' : '')) . '</form>';
+}
+
+/** The question on the dashboard: there is a new version, update now? */
+function view_update_notice(string $base, array $release): string
+{
+    if (!empty($_SESSION['update_later'])) {
+        return '';
+    }
+    return '<div class="notice"><p>' . e(sprintf(t('update_ask'), $release['version'])) . '</p><p class="actions">'
+        . update_button($base, 'github', t('update_now')) . update_button($base, 'later', t('update_later'), 'ghost')
+        . link_to("$base/update", t('update_details')) . '</p></div>';
+}
+
+function view_update(string $base, array $status): string
+{
+    $html = '<p>' . e(t('current_version')) . ': <bdi dir="ltr">' . e(APP_VERSION) . '</bdi></p>';
+    if (update_available($status)) {
+        $release = $status['release'];
+        $html .= '<div class="card"><strong>' . e(sprintf(t('update_ask'), $release['version'])) . '</strong>'
+            . ($release['notes'] !== '' ? '<pre dir="auto">' . e($release['notes']) . '</pre>' : '')
+            . '<p class="hint">' . e(t('update_safe')) . '</p>' . update_button($base, 'github', t('update_now')) . '</div>';
+    } else {
+        $html .= '<p class="muted">' . e(t($status['reachable'] ? 'update_latest' : 'update_unreachable')) . '</p>';
+    }
+    return $html . '<p>' . update_button($base, 'check', t('update_check'), 'ghost') . '</p>'
+        . '<h2>' . e(t('update_manual')) . '</h2>' . form_open('class="card" enctype="multipart/form-data"')
+        . '<input type="hidden" name="action" value="upload"><p class="hint">' . e(t('update_manual_hint')) . ' <a href="' . PROJECT_URL . '/releases" rel="noopener noreferrer">GitHub Releases</a></p>'
+        . '<label>ZIP<input type="file" name="package" accept=".zip" required></label>' . button(t('update_install_file')) . '</form>';
 }

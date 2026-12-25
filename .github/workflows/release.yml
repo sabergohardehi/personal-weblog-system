@@ -1,0 +1,50 @@
+name: Release
+
+on:
+  pull_request:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version number, e.g. 1.0.0'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php: ['7.4', '8.3']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: zip, curl
+          coverage: none
+      - run: for f in index.php app/*.php; do php -l "$f"; done
+      - run: python3 tests/e2e.py "$PWD" ""
+      - run: python3 tests/e2e.py "$PWD" my/blog
+
+  release:
+    if: github.event_name != 'pull_request'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          version="${INPUT_VERSION:-${GITHUB_REF_NAME}}"
+          version="${version#v}"
+          sh tests/build.sh "$version" dist
+          gh release create "v$version" "dist/weblog-$version.zip" "dist/weblog-$version.zip.sha256" \
+            --target "$GITHUB_SHA" --title "v$version" --generate-notes --latest

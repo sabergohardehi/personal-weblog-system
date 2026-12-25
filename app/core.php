@@ -17,7 +17,9 @@ const ALLOWED_EXT = [
 ];
 const INLINE_EXT = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
 const MAX_FILES = 5;
-const PROJECT_URL = 'https://github.com/sabergohardehi/personal-weblog-system';
+// Where this blog's code and updates come from. A fork only needs to change this line.
+const REPO = 'sabergohardehi/personal-weblog-system';
+const PROJECT_URL = 'https://github.com/' . REPO;
 
 /* ── Storage ───────────────────────────────────────────── */
 
@@ -221,6 +223,14 @@ function start_session(): void
         'lifetime' => 0, 'path' => base_path(), 'secure' => is_https(), 'httponly' => true, 'samesite' => 'Lax',
     ]);
     ini_set('session.use_strict_mode', '1');
+    // Own folder and lifetime: shared hosts often expire sessions after 24 minutes, losing long drafts.
+    $dir = DATA . '/sessions';
+    if ((is_dir($dir) || @mkdir($dir, 0700, true)) && is_writable($dir)) {
+        session_save_path($dir);
+        ini_set('session.gc_maxlifetime', '28800');
+        ini_set('session.gc_probability', '1');
+        ini_set('session.gc_divisor', '100');
+    }
     session_start();
 }
 
@@ -446,11 +456,13 @@ function reply_to_letter(array $letter, string $by): void
         return;
     }
     if ($by !== 'admin' && !throttle('letter', 10, 3600)) {
+        keep_input();
         flash('slow_down', 'error');
         return;
     }
     [$files, $error] = save_uploads();
     if ($error) {
+        keep_input();
         flash($error, 'error');
         return;
     }
@@ -594,6 +606,107 @@ function notify_admin(string $subject, string $body): void
     if ($to !== '' && function_exists('mail')) {
         @mail($to, '=?UTF-8?B?' . base64_encode($subject) . '?=', $body, "Content-Type: text/plain; charset=utf-8");
     }
+}
+
+/* ── Posts ─────────────────────────────────────────────── */
+
+/** Fills the fields that posts written by an older version do not have. */
+function post_fill(array $p): array
+{
+    return $p + ['summary' => '', 'tags' => [], 'pinned' => false, 'cover' => false, 'published_at' => $p['created']];
+}
+
+/** Published posts: pinned first, then newest. */
+function published_posts(): array
+{
+    $posts = [];
+    foreach (db_all('posts') as $p) {
+        if ($p['published']) {
+            $posts[] = post_fill($p);
+        }
+    }
+    usort($posts, function ($a, $b) {
+        return [$b['pinned'], $b['published_at']] <=> [$a['pinned'], $a['published_at']];
+    });
+    return $posts;
+}
+
+function parse_tags(string $text): array
+{
+    $tags = [];
+    foreach (preg_split('/[,،;\n]+/u', $text) ?: [] as $tag) {
+        $tag = cut(trim($tag, " \t#"), 40);
+        if ($tag !== '') {
+            $tags[normalize($tag)] = $tag;
+        }
+    }
+    return array_slice(array_values($tags), 0, 8);
+}
+
+/** Makes Arabic and Persian letter forms (and half-spaces) compare as equal. */
+function normalize(string $s): string
+{
+    $s = strtr($s, ['ي' => 'ی', 'ك' => 'ک', "\u{200C}" => ' ']);
+    return function_exists('mb_strtolower') ? mb_strtolower($s, 'UTF-8') : strtolower($s);
+}
+
+function search_posts(array $posts, string $query, string $tag): array
+{
+    $query = normalize($query);
+    $tag = normalize($tag);
+    return array_values(array_filter($posts, function ($p) use ($query, $tag) {
+        if ($tag !== '' && !in_array($tag, array_map('normalize', $p['tags']), true)) {
+            return false;
+        }
+        $text = normalize($p['title'] . "\n" . $p['summary'] . "\n" . $p['body'] . "\n" . implode(' ', $p['tags']));
+        return $query === '' || strpos($text, $query) !== false;
+    }));
+}
+
+function plain_text(string $markdown): string
+{
+    return trim(preg_replace(['/!?\[([^\]]*)\]\([^)]*\)/', '/[#>*`]+/', '/\s+/u'], ['$1', '', ' '], $markdown));
+}
+
+function excerpt(array $post, int $max = 220): string
+{
+    $text = $post['summary'] !== '' ? $post['summary'] : plain_text($post['body']);
+    return length($text) > $max ? cut($text, $max) . '…' : $text;
+}
+
+function cover_of(array $post): ?array
+{
+    if ($post['cover']) {
+        foreach ($post['files'] as $f) {
+            if (in_array($f['ext'], INLINE_EXT, true)) {
+                return $f;
+            }
+        }
+    }
+    return null;
+}
+
+function num($n): string
+{
+    return lang() === 'fa' ? strtr((string) $n, ['0' => '۰', '1' => '۱', '2' => '۲', '3' => '۳', '4' => '۴', '5' => '۵', '6' => '۶', '7' => '۷', '8' => '۸', '9' => '۹']) : (string) $n;
+}
+
+function reading_minutes(string $body): int
+{
+    return max(1, (int) ceil(count(preg_split('/\s+/u', trim($body)) ?: []) / 200));
+}
+
+/* ── Forms that fail must not lose what was typed ──────── */
+
+function keep_input(): void
+{
+    $_SESSION['old'] = [$_SERVER['REQUEST_URI'] ?? '', ['subject' => input('subject', 150), 'body' => input('body', 10000)]];
+}
+
+function old(string $key): string
+{
+    $old = $_SESSION['old'] ?? null;
+    return $old && $old[0] === ($_SERVER['REQUEST_URI'] ?? '') ? $old[1][$key] : '';
 }
 
 /* ── Router ────────────────────────────────────────────── */

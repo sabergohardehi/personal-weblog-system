@@ -10,6 +10,12 @@ function run_public(array $p): void
         show_post($p[1]);
     } elseif ($route === 'file' && count($p) === 4) {
         serve_file($p[1], $p[2], $p[3]);
+    } elseif ($route === 'archive') {
+        show_archive();
+    } elseif ($route === 'feed') {
+        show_feed();
+    } elseif ($route === 'theme' && is_post()) {
+        switch_theme();
     } elseif ($route === 'logo' && !empty(config()['logo'])) {
         send_file([config()['logo']], config()['logo']['id']);
     } elseif ($route === 'about') {
@@ -49,20 +55,23 @@ function published_post(string $id): array
     if (!$post || (!$post['published'] && !is_admin())) {
         not_found();
     }
-    return $post;
+    return post_fill($post);
+}
+
+function query_string(string $key): string
+{
+    $v = $_GET[$key] ?? '';
+    return is_string($v) ? cut(trim($v), 80) : '';
 }
 
 function show_home(): void
 {
-    $posts = array_values(array_filter(db_all('posts'), function ($p) {
-        return $p['published'];
-    }));
-    usort($posts, function ($a, $b) {
-        return $b['created'] <=> $a['created'];
-    });
+    $query = query_string('q');
+    $tag = query_string('tag');
+    $posts = search_posts(published_posts(), $query, $tag);
     $pages = max(1, (int) ceil(count($posts) / 10));
-    $current = min($pages, max(1, (int) ($_GET['page'] ?? 1)));
-    page('', view_home(array_slice($posts, ($current - 1) * 10, 10), $current, $pages));
+    $current = min($pages, max(1, (int) query_string('page')));
+    page('', view_home(array_slice($posts, ($current - 1) * 10, 10), $current, $pages, $query, $tag, count($posts)));
 }
 
 function show_post(string $id): void
@@ -74,7 +83,62 @@ function show_post(string $id): void
     $comments = array_values(array_filter(db_read("comments/$id"), function ($c) {
         return $c['approved'] || is_admin() || ($c['by'] === (member()['id'] ?? null));
     }));
-    page($post['title'], view_post($post, $comments));
+    $byDate = published_posts();
+    usort($byDate, function ($a, $b) {
+        return $b['published_at'] <=> $a['published_at'];
+    });
+    $newer = $older = null;
+    foreach ($byDate as $i => $p) {
+        if ($p['id'] === $id) {
+            $newer = $byDate[$i - 1] ?? null;
+            $older = $byDate[$i + 1] ?? null;
+        }
+    }
+    $cover = cover_of($post);
+    page($post['title'], view_post($post, $comments, $newer, $older), '', [
+        'description' => excerpt($post, 160),
+        'image' => $cover ? absolute_url("file/post/$id/{$cover['id']}") : '',
+    ]);
+}
+
+function show_archive(): void
+{
+    $posts = published_posts();
+    usort($posts, function ($a, $b) {
+        return $b['published_at'] <=> $a['published_at'];
+    });
+    page(t('archive'), view_archive($posts));
+}
+
+function show_feed(): void
+{
+    $posts = published_posts();
+    usort($posts, function ($a, $b) {
+        return $b['published_at'] <=> $a['published_at'];
+    });
+    $x = function (string $s): string {
+        return htmlspecialchars(preg_replace('/[^\x09\x0A\x0D\x20-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]/u', '', $s), ENT_XML1 | ENT_QUOTES, 'UTF-8');
+    };
+    header('Content-Type: application/rss+xml; charset=utf-8');
+    echo '<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>' . $x(config()['title']) . '</title><link>'
+        . $x(absolute_url()) . '</link><description>' . $x(config()['tagline'] ?: config()['title']) . '</description>';
+    foreach (array_slice($posts, 0, 20) as $p) {
+        $link = $x(absolute_url("post/{$p['id']}"));
+        echo '<item><title>' . $x($p['title']) . "</title><link>$link</link><guid>$link</guid><pubDate>" . date(DATE_RSS, $p['published_at'])
+            . '</pubDate><description>' . $x(excerpt($p, 400)) . '</description></item>';
+    }
+    echo '</channel></rss>';
+}
+
+function switch_theme(): void
+{
+    $next = ['auto' => 'light', 'light' => 'dark', 'dark' => 'auto'][theme()];
+    setcookie('theme', $next, ['expires' => time() + 31536000, 'path' => base_path(), 'samesite' => 'Lax', 'secure' => is_https(), 'httponly' => true]);
+    $back = input('back', 500);
+    // Only ever return to a page of this blog.
+    $safe = strpos($back, base_path()) === 0 && substr($back, 0, 2) !== '//' && !preg_match('/[\\\x00-\x1F]/', $back);
+    header('Location: ' . ($safe ? $back : url()), true, 303);
+    exit;
 }
 
 function add_comment(array $post): void
@@ -85,6 +149,7 @@ function add_comment(array $post): void
     if (!$post['comments'] || $body === '') {
         flash('fill_all', 'error');
     } elseif (!is_admin() && !throttle('comment', 10, 600)) {
+        keep_input();
         flash('slow_down', 'error');
     } else {
         $comments = db_read("comments/$id");
@@ -196,10 +261,12 @@ function show_letters(): void
         if ($subject === '' || $body === '') {
             flash('fill_all', 'error');
         } elseif (!throttle('letter', 10, 3600)) {
+            keep_input();
             flash('slow_down', 'error');
         } else {
             [$files, $error] = save_uploads();
             if ($error) {
+                keep_input();
                 flash($error, 'error');
             } else {
                 $id = new_id();

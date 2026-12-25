@@ -55,21 +55,50 @@ function admin_login(string $base): void
 
 function admin_posts(string $base): void
 {
-    $posts = db_all('posts');
-    usort($posts, function ($a, $b) {
+    $all = array_map('post_fill', db_all('posts'));
+    usort($all, function ($a, $b) {
         return $b['created'] <=> $a['created'];
     });
-    admin_page(t('posts'), view_admin_posts($base, $posts));
+    $pending = 0;
+    foreach ($all as $p) {
+        $pending += pending_comments($p['id']);
+    }
+    $stats = [
+        'published' => count(array_filter($all, function ($p) {
+            return $p['published'];
+        })),
+        'draft' => count(array_filter($all, function ($p) {
+            return !$p['published'];
+        })),
+        'pending_comments' => $pending,
+        'unread_letters' => unread_letters(),
+        'members' => count(db_read('users')),
+    ];
+    $status = query_string_admin('status');
+    $query = query_string_admin('q');
+    if ($status === 'published' || $status === 'draft') {
+        $all = array_filter($all, function ($p) use ($status) {
+            return $p['published'] === ($status === 'published');
+        });
+    }
+    admin_page(t('posts'), view_admin_posts($base, search_posts(array_values($all), $query, ''), $stats, $query));
+}
+
+function query_string_admin(string $key): string
+{
+    $v = $_GET[$key] ?? '';
+    return is_string($v) ? cut(trim($v), 80) : '';
 }
 
 function admin_edit(string $base, string $id): void
 {
     $post = $id === 'new'
-        ? ['id' => '', 'title' => '', 'body' => '', 'published' => false, 'comments' => true, 'created' => time(), 'files' => []]
+        ? ['id' => '', 'title' => '', 'body' => '', 'published' => false, 'comments' => true, 'created' => time(), 'published_at' => time(), 'files' => []]
         : find_record('posts', $id);
     if (!$post) {
         not_found();
     }
+    $post = post_fill($post);
     $error = null;
 
     if (is_post() && input('action') === 'delete') {
@@ -85,10 +114,30 @@ function admin_edit(string $base, string $id): void
     }
 
     if (is_post()) {
+        $wasPublished = $post['published'];
+        if ($wasPublished) {
+            $post['first_published'] = true;
+        }
         $post['title'] = input('title', 200);
         $post['body'] = input('body', 100000);
-        $post['published'] = input('published') === '1';
-        $post['comments'] = input('comments') === '1';
+        $post['summary'] = input('summary', 300);
+        $post['tags'] = parse_tags(input('tags', 400));
+        foreach (['published', 'comments', 'pinned', 'cover'] as $flag) {
+            $post[$flag] = input($flag) === '1';
+        }
+        // The date readers see is the day of first publication, not the day the draft was started.
+        if ($post['published'] && !$wasPublished && ($post['id'] === '' || empty($post['first_published']))) {
+            $post['published_at'] = time();
+        }
+        if ($post['published']) {
+            $post['first_published'] = true;
+        }
+
+        if (input('action') === 'preview') {
+            admin_page(t('preview'), view_preview($post));
+            return;
+        }
+
         $remove = isset($_POST['remove']) && is_array($_POST['remove']) ? $_POST['remove'] : [];
         $keep = [];
         $drop = [];
@@ -113,7 +162,7 @@ function admin_edit(string $base, string $id): void
             }
         }
     }
-    admin_page(t($id === 'new' ? 'new_post' : 'edit_post'), view_editor($base, $id, $post, $error));
+    admin_page(t($id === 'new' ? 'new_post' : 'edit_post'), view_editor($base, $post, $error));
 }
 
 function admin_comments(string $base): void
@@ -135,6 +184,9 @@ function admin_comments(string $base): void
             }
             db_write("comments/$postId", array_values($comments));
             flash('saved');
+            if (input('from') === 'post') {
+                redirect("post/$postId");
+            }
         }
         redirect("$base/comments");
     }
@@ -229,6 +281,9 @@ function admin_about(string $base): void
 function admin_settings(string $base): void
 {
     $config = config();
+    if (is_post() && input('action') === 'backup') {
+        send_backup();
+    }
     if (is_post() && input('action') === 'password') {
         $new = raw_password('new_password');
         if (!password_verify(raw_password('current'), $config['admin_hash'])) {
@@ -278,4 +333,41 @@ function admin_settings(string $base): void
         redirect("$base/settings");
     }
     admin_page(t('settings'), view_settings($config) . view_password_form('admin'));
+}
+
+/** Zip of the data folder. It holds password hashes and private letters, so it is POST-only and admin-only. */
+function send_backup(): void
+{
+    if (!class_exists('ZipArchive')) {
+        not_found();
+    }
+    // Built outside the web folder when the host allows it, and removed even if the download is cancelled.
+    $tmp = @is_writable(sys_get_temp_dir())
+        ? sys_get_temp_dir() . '/weblog-' . bin2hex(random_bytes(12)) . '.zip'
+        : DATA . '/backup-' . bin2hex(random_bytes(12)) . '.zip';
+    register_shutdown_function(function () use ($tmp) {
+        @unlink($tmp);
+    });
+    $zip = new ZipArchive();
+    if ($zip->open($tmp, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+        fail(500, 'Cannot create the backup.');
+    }
+    foreach (['', 'posts/', 'comments/', 'letters/', 'files/'] as $dir) {
+        foreach (glob(DATA . '/' . $dir . '*.php') ?: [] as $file) {
+            $name = $dir . basename($file);
+            if (!in_array($name, ['lock.php', 'rate.php'], true) && strpos($name, 'backup-') !== 0) {
+                $zip->addFile($file, 'data/' . $name);
+            }
+        }
+    }
+    $zip->addFile(DATA . '/.htaccess', 'data/.htaccess');
+    $zip->close();
+    header('Content-Type: application/zip');
+    header('Content-Disposition: attachment; filename="weblog-backup-' . date('Y-m-d') . '.zip"');
+    header('Content-Length: ' . filesize($tmp));
+    while (ob_get_level()) {
+        ob_end_clean();
+    }
+    readfile($tmp);
+    exit;
 }

@@ -3,6 +3,8 @@ defined('BLOG') || exit;
 
 function run_admin(array $p): void
 {
+    require_once ROOT . '/app/update.php';
+
     $base = config()['admin_path'];
     header('Cache-Control: no-store');
     header('X-Robots-Tag: noindex, nofollow');
@@ -28,6 +30,8 @@ function run_admin(array $p): void
         admin_members($base);
     } elseif ($section === 'about') {
         admin_about($base);
+    } elseif ($section === 'update') {
+        admin_update($base);
     } elseif ($section === 'settings') {
         admin_settings($base);
     } else {
@@ -81,7 +85,9 @@ function admin_posts(string $base): void
             return $p['published'] === ($status === 'published');
         });
     }
-    admin_page(t('posts'), view_admin_posts($base, search_posts(array_values($all), $query, ''), $stats, $query));
+    $status = update_status();
+    $notice = update_available($status) ? view_update_notice($base, $status['release']) : '';
+    admin_page(t('posts'), $notice . view_admin_posts($base, search_posts(array_values($all), $query, ''), $stats, $query));
 }
 
 function query_string_admin(string $key): string
@@ -276,6 +282,41 @@ function admin_about(string $base): void
         redirect("$base/about");
     }
     admin_page(t('about'), view_about_form(db_read('about', ['body' => ''])['body']));
+}
+
+function admin_update(string $base): void
+{
+    if (is_post()) {
+        $action = input('action');
+        if ($action === 'check') {
+            update_status(true);
+            redirect("$base/update");
+        }
+        if ($action === 'later') {
+            $_SESSION['update_later'] = true;
+            redirect($base);
+        }
+        if ($action === 'github') {
+            [$version, $error] = update_from_github();
+        } elseif ($action === 'upload') {
+            $f = $_FILES['package'] ?? null;
+            if ($f && $f['error'] === UPLOAD_ERR_OK && is_uploaded_file($f['tmp_name'])) {
+                [$version, $error] = install_package($f['tmp_name']);
+            } else {
+                [$version, $error] = [null, 'upload_failed'];
+            }
+        } else {
+            not_found();
+        }
+        if ($error) {
+            flash($error, 'error');
+        } else {
+            unset($_SESSION['update']);
+            flash('updated');
+        }
+        redirect("$base/update");
+    }
+    admin_page(t('update'), view_update($base, update_status()));
 }
 
 function admin_settings(string $base): void

@@ -32,8 +32,8 @@ function page(string $title, string $content, string $nav = '', array $meta = []
     if (installed()) {
         echo '<link rel="alternate" type="application/rss+xml" title="' . e($site) . '" href="' . e(url('feed')) . '">';
     }
-    echo '<link rel="stylesheet" href="' . e(base_path()) . 'assets/style.css?v=4">'
-        . '<script defer src="' . e(base_path()) . 'assets/app.js?v=1"></script>';
+    echo '<link rel="stylesheet" href="' . e(base_path()) . 'assets/style.css?v=' . APP_VERSION . '">'
+        . '<script defer src="' . e(base_path()) . 'assets/app.js?v=' . APP_VERSION . '"></script>';
     $css = ':root{--accent:' . ($config['accent'] ?? '#0f766e') . '}' . ($config['css'] ?? '');
     echo '<style>' . str_ireplace('</style', '', $css) . '</style></head><body>'
         . '<a class="skip" href="#content">' . e(t('skip')) . '</a>';
@@ -116,7 +116,8 @@ function admin_page(string $title, string $content): void
         . nav_link($base, e(t('posts')), true) . nav_link("$base/comments", e(t('comments')) . unread_badge($pending))
         . nav_link("$base/letters", e(t('letters')) . unread_badge(unread_letters()))
         . nav_link("$base/members", e(t('members'))) . nav_link("$base/about", e(t('about')))
-        . nav_link("$base/settings", e(t('settings'))) . '</nav>';
+        . nav_link("$base/settings", e(t('settings')))
+        . nav_link("$base/update", e(t('update')) . (update_available($_SESSION['update'] ?? []) ? ' <span class="badge">!</span>' : '')) . '</nav>';
     page($title, '<h1>' . e($title) . '</h1>' . $content, $nav);
 }
 
@@ -547,4 +548,40 @@ function view_settings(array $c): string
         . '<h2>' . e(t('backup')) . '</h2>' . (class_exists('ZipArchive')
             ? form_open('class="card narrow"') . '<input type="hidden" name="action" value="backup"><p class="hint">' . e(t('backup_hint')) . '</p>' . button(t('download_backup')) . '</form>'
             : '<p class="muted">' . e(t('backup_manual')) . '</p>');
+}
+
+/* ── Updates ───────────────────────────────────────────── */
+
+function update_button(string $base, string $action, string $label, string $class = ''): string
+{
+    return '<form method="post" class="inline" action="' . e(url("$base/update")) . '">' . csrf_field()
+        . button($label, 'name="action" value="' . $action . '"' . ($class ? ' class="' . $class . '"' : '')) . '</form>';
+}
+
+/** The question on the dashboard: there is a new version, update now? */
+function view_update_notice(string $base, array $release): string
+{
+    if (!empty($_SESSION['update_later'])) {
+        return '';
+    }
+    return '<div class="notice"><p>' . e(sprintf(t('update_ask'), $release['version'])) . '</p><p class="actions">'
+        . update_button($base, 'github', t('update_now')) . update_button($base, 'later', t('update_later'), 'ghost')
+        . link_to("$base/update", t('update_details')) . '</p></div>';
+}
+
+function view_update(string $base, array $status): string
+{
+    $html = '<p>' . e(t('current_version')) . ': <bdi dir="ltr">' . e(APP_VERSION) . '</bdi></p>';
+    if (update_available($status)) {
+        $release = $status['release'];
+        $html .= '<div class="card"><strong>' . e(sprintf(t('update_ask'), $release['version'])) . '</strong>'
+            . ($release['notes'] !== '' ? '<pre dir="auto">' . e($release['notes']) . '</pre>' : '')
+            . '<p class="hint">' . e(t('update_safe')) . '</p>' . update_button($base, 'github', t('update_now')) . '</div>';
+    } else {
+        $html .= '<p class="muted">' . e(t($status['reachable'] ? 'update_latest' : 'update_unreachable')) . '</p>';
+    }
+    return $html . '<p>' . update_button($base, 'check', t('update_check'), 'ghost') . '</p>'
+        . '<h2>' . e(t('update_manual')) . '</h2>' . form_open('class="card" enctype="multipart/form-data"')
+        . '<input type="hidden" name="action" value="upload"><p class="hint">' . e(t('update_manual_hint')) . ' <a href="' . PROJECT_URL . '/releases" rel="noopener noreferrer">GitHub Releases</a></p>'
+        . '<label>ZIP<input type="file" name="package" accept=".zip" required></label>' . button(t('update_install_file')) . '</form>';
 }

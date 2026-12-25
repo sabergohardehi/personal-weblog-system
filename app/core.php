@@ -17,7 +17,9 @@ const ALLOWED_EXT = [
 ];
 const INLINE_EXT = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
 const MAX_FILES = 5;
-const PROJECT_URL = 'https://github.com/sabergohardehi/personal-weblog-system';
+// Where this blog's code and updates come from. A fork only needs to change this line.
+const REPO = 'sabergohardehi/personal-weblog-system';
+const PROJECT_URL = 'https://github.com/' . REPO;
 
 /* ── Storage ───────────────────────────────────────────── */
 

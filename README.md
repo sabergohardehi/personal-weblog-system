@@ -1,67 +1,40 @@
-# Personal Site Kit — v0.04
+# وبلاگ شخصی (PHP، بدون دیتابیس)
 
-Generic bilingual personal site with blog and file-based CMS.  
-Install on **any domain** — no personal names or URLs baked in.
+وبلاگ شخصی سبک که روی هاست اشتراکی، سرور شخصی یا کامپیوتر خودتان اجرا می‌شود. نه Node می‌خواهد، نه دیتابیس، نه ساب‌دامین و نه تنظیم rewrite.
 
-**Kit by Saber Gohardehi** — attribution shown in the installer only.
+## نیازمندی
+- PHP 7.4 یا بالاتر (افزونه‌های `json` و `session` که تقریباً همیشه فعال‌اند)
+- قابل نوشتن بودن پوشه‌ی `data/`
 
-## Requirements
+## نصب روی هاست
+1. فایل‌های پروژه را در ریشه‌ی دامنه یا هر پوشه‌ای آپلود کنید.
+2. آدرس را در مرورگر باز کنید؛ نصاب ظاهر می‌شود. **بلافاصله نصب کنید**، چون تا قبل از فعال‌سازی هر بازدیدکننده‌ای می‌تواند نصب را انجام دهد.
+3. فایل `weblog-secrets.txt` را دانلود کنید (آدرس تصادفی پنل، نام کاربری، رمز، کد تأیید).
+4. کد تأیید را از فایل وارد کنید تا سایت فعال شود.
 
-- Node.js 18+
-- Writable `data/` directory
+سایت باید با HTTPS باز شود تا رمزها روی شبکه آشکار نباشند.
 
-## Fresh install
-
-1. Upload and unzip `main.zip` to your domain folder (`server.js` at app root).
-2. In cPanel → **Setup Node.js App** → create app → **Run NPM Install** → **Start**.
-3. Open your domain in the browser → **installer** appears automatically.
-4. Follow the bilingual (EN/FA) steps:
-   - Confirm server setup (upload, npm, restart)
-   - Confirm domain (auto-detected)
-   - Enter site name, tagline, admin password, accent color
-   - Optional: hero background, profile initials
-5. **Save the admin URL** shown at the end — it is randomly generated (e.g. `/p/a8f3k2x1`).
-
-The installer writes `.env` and `data/config.json` for you. Restart Node app if prompted.
-
-## After install
-
-| URL | Purpose |
-|-----|---------|
-| `/` | Home |
-| `/blog` | Blog |
-| `/p/xxxxxxxx` | Admin console (your unique path) |
-
-Admin tabs: **Text** · **Cards** · **Blog** (with live preview) · **Images** · **Theme** · **Style** · **Messages**
-
-## Theme
-
-- **Accent color** — site-wide buttons, links, highlights (`Theme` tab or installer)
-- **Hero background** — optional full-width image on home hero
-- **Custom CSS** — extra rules in `Style` tab
-
-## Data layout
-
-```
-data/
-├── config.json     # installed flag, admin path, domain
-├── site.json       # Content, theme, backgrounds, cards
-├── custom.css      # Extra CSS
-├── blog/           # Posts as JSON
-├── messages/       # Contact form
-└── uploads/        # Images
-```
-
-## Upgrading from v0.03
-
-Existing sites with content or a `.env` file are **auto-migrated** on first boot (keeps `/p/sg-console` if already in use).
-
-## Local dev
-
+## روی کامپیوتر خودتان
 ```bash
-cp .env.example .env   # or run /install on first visit
-npm install
-npm start
+php -S localhost:8000
 ```
+سپس `http://localhost:8000` را باز کنید. سرور داخلی PHP برای اینترنت عمومی مناسب نیست.
 
-If `config.json` has `"installed": false`, visit `/install`.
+## امکانات
+- نوشته‌ها: پیش‌نویس و انتشار، Markdown ساده، ضمیمه و تصویر داخل متن
+- اعضا: عضویت، نظر (با تأیید مدیر)، نامه‌نگاری خصوصی با ضمیمه
+- پنل مدیریت: نوشته‌ها، نظرها، نامه‌ها، اعضا، «درباره»، تنظیمات
+- فارسی (تاریخ شمسی) و انگلیسی؛ بدون CDN و بدون جاوااسکریپت
+
+## داده‌ها و پشتیبان‌گیری
+همه‌چیز در پوشه‌ی `data/` است؛ برای پشتیبان یا انتقال به هاست دیگر همین پوشه را کپی کنید. هر فایل داده با یک محافظ PHP شروع می‌شود و با درخواست مستقیم مرورگر، محتوایش برنمی‌گردد (به شرطی که وب‌سرور فایل‌های `.php` را اجرا کند).
+
+## فراموشی رمز
+`data/config.php` را از هاست پاک کنید و دوباره نصب کنید؛ نوشته‌ها، نامه‌ها و اعضا می‌مانند.
+
+## ایمیل
+اگر هاست تابع `mail()` داشته باشد، خبر نامه و نظر تازه فرستاده می‌شود؛ تضمینی نیست.
+
+---
+
+**English:** A personal weblog in plain PHP 7.4+ with no database. Upload, open the URL, install, download the secrets file, confirm. Locally: `php -S localhost:8000`. Forgot the password: delete `data/config.php` and reinstall (content is kept).
